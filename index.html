@@ -558,7 +558,7 @@ function renderGiris(){
   const stale=!lf||lf.getFullYear()!==t0.getFullYear()||lf.getMonth()!==t0.getMonth()||lf.getDate()!==t0.getDate();
   h+='<section class="panel"><div class="ph"><h2>Kurlar</h2><span class="muted small">Alış kuru, ₺</span></div><div class="rates">'
     +[['usd','Dolar'],['eur','Euro'],['gold','Gram altın']].map(r=>'<div><label class="fl" for="rate-'+r[0]+'">'+r[1]+'</label><input class="in" id="rate-'+r[0]+'" data-rate="'+r[0]+'" inputmode="decimal" value="'+esc(draft.rates[r[0]])+'" placeholder="0,00" autocomplete="off"><span class="echo" data-echo="'+r[0]+'"></span></div>').join('')
-    +'</div><div class="row" style="margin-top:12px"><button type="button" class="btn" data-act="fetch-rates">Kurları internetten getir</button></div><p class="muted small" style="margin-top:10px">Pamukkale\'nin açık kur sayfasını okur. Kayıtların gönderilmez.</p><p class="muted small" style="margin-top:6px">'+(lf?'Son kurlar: '+fmtDT(liveDoc.updatedAt):'Henüz kur girilmedi')+'</p>'
+    +'</div><div class="row" style="margin-top:12px"><button type="button" class="btn" data-act="fetch-rates">Kurları internetten getir</button></div><p class="muted small" style="margin-top:10px">Serbest piyasa kurları (Döviz.App) bu sitenin kendi kur dosyasından okunur. Kayıtların gönderilmez.</p><p class="muted small" style="margin-top:6px">'+(lf?'Son kurlar: '+fmtDT(liveDoc.updatedAt)+(liveDoc.asOf?' · kaynak saati: '+fmtDT(liveDoc.asOf):''):'Henüz kur girilmedi')+'</p>'
     +(stale?'<p class="errline">Bu kurlar bugünden değil. Kaydetmeden önce bugünün alış kurlarını yaz.</p>':'')+'</section>';
   h+='<div class="seg" role="group" aria-label="Kimin kaydı">'
     +['farivar','nur'].map(w=>'<button type="button" data-act="person-tab" data-who="'+w+'" aria-pressed="'+(w===editWho)+'"><span class="dot '+PERSONS[w].cls+'"></span>'+PERSONS[w].name+'</button>').join('')+'</div>';
@@ -721,18 +721,16 @@ async function fetchRates(silent){
   if(fetching)return;fetching=true;
   try{
     if(!silent)toast('Kurlar getiriliyor…');
-    const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),10000);
-    const r=await fetch('https://pamukkaleyetkilimuessese.com/',{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:ctl.signal});
-    clearTimeout(tm);
-    if(!r.ok)throw new Error('http');
-    const txt=(await r.text()).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ');
-    const NUM='([0-9]+(?:[.,][0-9]+)*)';
-    const pick=list=>{for(const re of list){const m=txt.match(re);if(m){const n=numFrom(m[1]);if(n>0)return n;}}return NaN;};
-    const usd=pick([new RegExp('Dolar[^0-9]{0,40}'+NUM,'i'),new RegExp('USD[^0-9]{0,40}'+NUM,'i')]);
-    const eur=pick([new RegExp('Euro[^0-9]{0,40}'+NUM,'i'),new RegExp('EUR[^0-9]{0,40}'+NUM,'i')]);
-    const gold=pick([new RegExp('Has\\s*Alt[ıiİ]n[^0-9]{0,40}'+NUM,'i')]);
-    if(!(usd>1&&usd<1000&&eur>1&&eur<1000&&eur>usd*0.5&&gold>100&&gold<200000))throw new Error('parse');
-    liveDoc=Object.assign({},liveDoc,{usd:usd,eur:eur,gold:gold,updatedAt:new Date().toISOString()});
+    const ok=(u,e,g)=>u>1&&u<1000&&e>1&&e<1000&&e>u*0.5&&g>100&&g<200000;
+    let usd=NaN,eur=NaN,gold=NaN,asOf=null;
+    try{
+      const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),8000);
+      const r=await fetch('rates.json?t='+Date.now(),{cache:'no-store',credentials:'omit',signal:ctl.signal});
+      clearTimeout(tm);
+      if(r.ok){const j=await r.json();if(ok(+j.usd,+j.eur,+j.gold)){usd=+j.usd;eur=+j.eur;gold=+j.gold;asOf=j.pageUpdatedAt||j.fetchedAt||null;}}
+    }catch(e){}
+    if(!ok(usd,eur,gold))throw new Error('parse');
+    liveDoc=Object.assign({},liveDoc,{usd:usd,eur:eur,gold:gold,asOf:asOf,updatedAt:new Date().toISOString()});
     seedHist();persist();
     if(!silent){if(!draft)loadDraft();draft.rates={usd:numStr(usd),eur:numStr(eur),gold:numStr(gold)};dirty=true;toast('Kurlar getirildi');render();}
     else if(view==='giris'&&!dirty&&!editing()){loadDraft();render();}
