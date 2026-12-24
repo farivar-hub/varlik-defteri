@@ -1,11 +1,11 @@
 {
- "usd": 51.4798,
- "eur": 55.0818,
- "gold": 5976.66,
- "usdSell": 51.487,
- "eurSell": 55.1467,
- "goldSell": 5977.45,
+ "usd": 51.6265,
+ "eur": 55.3314,
+ "gold": 6033.02,
+ "usdSell": 51.6291,
+ "eurSell": 55.3574,
+ "goldSell": 6033.92,
  "source": "Döviz.App (canlidoviz.com) serbest piyasa",
  "pageUpdatedAt": null,
- "fetchedAt": "2026-12-23T20:07:55.091Z"
+ "fetchedAt": "2026-12-24T15:01:38.969Z"
 }
